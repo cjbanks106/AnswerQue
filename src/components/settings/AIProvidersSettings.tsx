@@ -3,7 +3,7 @@ import { ChevronDown, Check } from 'lucide-react';
 import { isAllowedStandardCloudModel, STANDARD_CLOUD_MODELS, prettifyModelId } from '../../utils/modelUtils';
 import { ProviderCard } from './ProviderCard';
 
-type ProviderId = 'openai' | 'gemini' | 'claude';
+type ProviderId = 'openai' | 'gemini' | 'claude' | 'groq' | 'deepseek';
 type ProviderDataScopeKey = 'transcript' | 'screenshots' | 'reference_files' | 'profile_history' | 'embeddings' | 'post_call_summary';
 type ProviderDataScopes = Partial<Record<ProviderDataScopeKey, boolean>>;
 
@@ -20,7 +20,7 @@ interface ModelSelectProps {
     className?: string;
 }
 
-const PROVIDER_ORDER: ProviderId[] = ['openai', 'gemini', 'claude'];
+const PROVIDER_ORDER: ProviderId[] = ['openai', 'gemini', 'claude', 'groq', 'deepseek'];
 const PROVIDER_DATA_SCOPE_OPTIONS: Array<{ key: ProviderDataScopeKey; label: string; description: string }> = [
     { key: 'transcript', label: 'Transcript', description: 'Live interview and meeting text.' },
     { key: 'screenshots', label: 'Screenshots', description: 'Screen context used for visual answers.' },
@@ -34,18 +34,24 @@ const PROVIDER_LABELS: Record<ProviderId, string> = {
     openai: 'OpenAI',
     gemini: 'Google Gemini',
     claude: 'Anthropic Claude',
+    groq: 'Groq',
+    deepseek: 'DeepSeek',
 };
 
 const PROVIDER_KEY_PLACEHOLDERS: Record<ProviderId, string> = {
     openai: 'sk-...',
     gemini: 'AIzaSy...',
     claude: 'sk-ant-...',
+    groq: 'gsk_...',
+    deepseek: 'sk-...',
 };
 
 const PROVIDER_KEY_URLS: Record<ProviderId, string> = {
     openai: 'https://platform.openai.com/api-keys',
     gemini: 'https://aistudio.google.com/app/apikey',
     claude: 'https://console.anthropic.com/settings/keys',
+    groq: 'https://console.groq.com/keys',
+    deepseek: 'https://platform.deepseek.com/api_keys',
 };
 
 const ModelSelect: React.FC<ModelSelectProps> = ({ value, options, onChange, placeholder = 'Select model', className = '' }) => {
@@ -106,11 +112,15 @@ export const AIProvidersSettings: React.FC = () => {
         openai: '',
         gemini: '',
         claude: '',
+        groq: '',
+        deepseek: '',
     });
     const [hasStoredKey, setHasStoredKey] = useState<Record<ProviderId, boolean>>({
         openai: false,
         gemini: false,
         claude: false,
+        groq: false,
+        deepseek: false,
     });
     const [preferredModels, setPreferredModels] = useState<Record<string, string>>({});
     const [defaultModel, setDefaultModel] = useState('');
@@ -130,12 +140,16 @@ export const AIProvidersSettings: React.FC = () => {
                         openai: !!creds.hasOpenaiKey,
                         gemini: !!creds.hasGeminiKey,
                         claude: !!creds.hasClaudeKey,
+                        groq: !!creds.hasGroqKey,
+                        deepseek: !!creds.hasDeepseekKey,
                     });
 
                     const nextPreferred: Record<string, string> = {};
                     if (creds.openaiPreferredModel) nextPreferred.openai = creds.openaiPreferredModel;
                     if (creds.geminiPreferredModel) nextPreferred.gemini = creds.geminiPreferredModel;
                     if (creds.claudePreferredModel && isAllowedStandardCloudModel('claude', creds.claudePreferredModel)) nextPreferred.claude = creds.claudePreferredModel;
+                    if (creds.groqPreferredModel) nextPreferred.groq = creds.groqPreferredModel;
+                    if (creds.deepseekPreferredModel) nextPreferred.deepseek = creds.deepseekPreferredModel;
                     setPreferredModels(nextPreferred);
                 }
 
@@ -204,6 +218,8 @@ export const AIProvidersSettings: React.FC = () => {
             if (provider === 'openai') result = await window.electronAPI?.setOpenaiApiKey?.(key);
             if (provider === 'gemini') result = await window.electronAPI?.setGeminiApiKey?.(key);
             if (provider === 'claude') result = await window.electronAPI?.setClaudeApiKey?.(key);
+            if (provider === 'groq') result = await window.electronAPI?.setGroqApiKey?.(key);
+            if (provider === 'deepseek') result = await window.electronAPI?.setDeepseekApiKey?.(key);
 
             if (result?.success) {
                 setSavedStatus(prev => ({ ...prev, [provider]: true }));
@@ -226,6 +242,8 @@ export const AIProvidersSettings: React.FC = () => {
             if (provider === 'openai') result = await window.electronAPI?.setOpenaiApiKey?.('');
             if (provider === 'gemini') result = await window.electronAPI?.setGeminiApiKey?.('');
             if (provider === 'claude') result = await window.electronAPI?.setClaudeApiKey?.('');
+            if (provider === 'groq') result = await window.electronAPI?.setGroqApiKey?.('');
+            if (provider === 'deepseek') result = await window.electronAPI?.setDeepseekApiKey?.('');
 
             if (result?.success) {
                 setHasStoredKey(prev => ({ ...prev, [provider]: false }));
@@ -273,7 +291,7 @@ export const AIProvidersSettings: React.FC = () => {
             <div className="space-y-5">
                 <div>
                     <h3 className="text-sm font-bold text-text-primary mb-1">Default Model for Chat</h3>
-                    <p className="text-xs text-text-secondary mb-2">Choose from configured OpenAI, Google, and Anthropic models.</p>
+                    <p className="text-xs text-text-secondary mb-2">Choose from configured cloud AI models.</p>
                 </div>
 
                 <div className="bg-bg-item-surface rounded-xl p-5 border border-border-subtle flex items-center justify-between">
@@ -296,7 +314,7 @@ export const AIProvidersSettings: React.FC = () => {
             <div className="space-y-5">
                 <div>
                     <h3 className="text-sm font-bold text-text-primary mb-1">AI Providers</h3>
-                    <p className="text-xs text-text-secondary mb-2">Add one or more provider keys. Only OpenAI, Google, and Anthropic are shown here.</p>
+                    <p className="text-xs text-text-secondary mb-2">Add one or more provider API keys to use different AI models.</p>
                 </div>
 
                 <div className="space-y-4">
